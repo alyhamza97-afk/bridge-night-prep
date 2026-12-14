@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bridge Night Prep</title>
-<meta name="claude:search" content="A revision app for beginner contract bridge using Standard American (SAYC) bidding. Deal random hands to practise counting high-card points and choosing an opening bid, take a quiz on responses, overcalls, doubles, leads and scoring, and read a one-page bidding cheat sheet plus table etiquette and vocabulary. Play full hands against three computer robots, with a coach that suggests the textbook bid or card and a review of each hand. Looks like a green baize card table with real playing cards.">
+<meta name="claude:search" content="A revision app for beginner contract bridge using Standard American (SAYC) bidding. Deal random hands to practise counting high-card points and choosing an opening bid, take a quiz on responses, overcalls, doubles, leads and scoring, and read a one-page bidding cheat sheet plus table etiquette and vocabulary. Play full hands against three computer robots, with a coach that suggests the textbook bid or card, a review of each hand, and optional sounds and vibration. Looks like a green baize card table with real playing cards.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f5c3c">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -36,6 +36,9 @@ h1,h2,h3{font-family:"DM Serif Display",Georgia,serif;font-weight:400;line-heigh
 nav{display:flex;flex-wrap:wrap;gap:6px}
 nav a{color:#f2f7f3;text-decoration:none;padding:10px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.28);font-weight:600;min-height:44px;display:inline-flex;align-items:center}
 nav a[aria-current=page]{background:var(--card);color:#14201a;border-color:var(--card)}
+.fxc{display:flex;gap:6px;flex-wrap:wrap}
+.fxc button{min-height:36px;padding:0 12px;border-radius:999px;border:1px dashed rgba(255,255,255,.35);background:transparent;color:#cfe3d6;font:600 14px "Source Sans 3",sans-serif;cursor:pointer}
+.fxc button[aria-pressed=false]{opacity:.6;text-decoration:line-through}
 nav a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #ffd2d9;outline-offset:2px}
 .view{display:none}.view.on{display:block}
 .drill{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;margin-top:26px;align-items:start}
@@ -233,6 +236,15 @@ button.chip:hover{background:#c5ead3}
 .res .fine{color:#4d5c54}
 .tstat{display:none;margin-bottom:10px}
 @media(max-width:900px){.tstat{display:block}.side>.stat{display:none}}
+.tc.new .mini{animation:fly .28s cubic-bezier(.2,.8,.3,1)}
+.t-s.new .mini{--fx:0px;--fy:70px}.t-n.new .mini{--fx:0px;--fy:-70px}.t-w.new .mini{--fx:-70px;--fy:0px}.t-e.new .mini{--fx:70px;--fy:0px}
+@keyframes fly{from{transform:translate(var(--fx),var(--fy)) scale(.85);opacity:.3}to{transform:none;opacity:1}}
+.res{position:relative}
+.burst{position:absolute;left:50%;top:40%;pointer-events:none}
+.burst span{position:absolute;font-size:26px;color:#14201a;opacity:0;animation:pop 1.3s ease-out var(--d) forwards}
+.burst span.r{color:var(--red)}
+@keyframes pop{0%{transform:translate(0,0) scale(.4);opacity:0}15%{opacity:1}100%{transform:translate(var(--x),calc(var(--y) + 160px)) rotate(200deg) scale(1);opacity:0}}
+@media(prefers-reduced-motion:reduce){.tc.new .mini,.burst span{animation:none}.burst{display:none}}
 
 </style>
 </head>
@@ -244,6 +256,7 @@ button.chip:hover{background:#c5ead3}
    <nav aria-label="Sections">
     <a href="#drill">Opening drill</a><a href="#quiz">Quiz</a><a href="#play">Play a hand</a><a href="#cheat">Cheat sheet</a><a href="#table">At the table</a>
    </nav>
+   <div class="fxc" aria-label="Sound and vibration"><button id="fxs" aria-pressed="true">Sound on</button><button id="fxh" aria-pressed="true">Vibration on</button></div>
   </div>
 
   <section id="v-drill" class="view">
@@ -369,12 +382,12 @@ box.onclick=e=>{
  const b=e.target.closest('button');if(!b||done)return;done=true;
  const pick=b.dataset.b,right=pick===ans.bid||ans.alt.includes(pick),hOk=guess===ans.hcp;
  st.n++;if(right)st.ok++;save();tally();
- b.classList.add(right?'ok':'no');
+ b.classList.add(right?'ok':'no');window.FX&&(right?FX.good():FX.bad());
  if(!right)box.querySelector(`[data-b="${ans.bid}"]`).classList.add('ok');
  dfb.innerHTML=`<h3>${right?'Right':'Not quite'}: open ${fmt(ans.bid)}</h3><p><strong>Points:</strong> ${ans.hcp} HCP ${hOk?'(you counted it right)':`(you said ${guess})`}. Shape ${ans.shape}, ${ans.bal?'balanced':'unbalanced'}.</p><p>${fmt(ans.why)}</p>`;
  dfb.className='fb on';
 };
-document.getElementById('deal').onclick=newHand;
+document.getElementById('deal').onclick=()=>{window.FX&&FX.shuffle();newHand()};
 
 /* ---------- Quiz ---------- */
 const H=s=>s.split(' ');
@@ -425,7 +438,7 @@ function startQuiz(set){order=(set||Q.map((_,i)=>i).filter(i=>qcat==='All'||Q[i]
 document.getElementById('qcats').onclick=e=>{const b=e.target.closest('button');if(!b)return;qcat=b.dataset.c;startQuiz()};
 function hd(h){return h?`<div class="qhand">${h.map(x=>`<span>${fmt(x.slice(0,1))} ${[...x.slice(1).replace('10','T')].map(disp).join(' ')}</span>`).join('')}</div>`:''}
 function pick(i){const x=Q[order[qi]];if(qdone)return;qdone=true;const ok=i===x.a;qs.n++;if(ok)qs.ok++;else miss.push(order[qi]);
- qc.querySelector(`[data-i="${i}"]`).classList.add(ok?'ok':'no');if(!ok)qc.querySelector(`[data-i="${x.a}"]`).classList.add('ok');
+ qc.querySelector(`[data-i="${i}"]`).classList.add(ok?'ok':'no');window.FX&&(ok?FX.good():FX.bad());if(!ok)qc.querySelector(`[data-i="${x.a}"]`).classList.add('ok');
  const f=document.getElementById('qfb');f.innerHTML=`<p><strong>${ok?'Right.':'Answer: '+fmt(x.o[x.a])+'.'}</strong> ${fmt(x.e)}</p>`;f.className='fb on';const n=document.getElementById('qn');n.textContent=qi+1>=order.length?'See results':'Next question';n.focus()}
 function showQ(){
  qdone=false;
@@ -470,6 +483,44 @@ function route(){const v=V.includes(location.hash.slice(1))?location.hash.slice(
 window.addEventListener('hashchange',route);
 newHand();startQuiz();route();
 }
+</script>
+<script>
+/* Sounds (synthesised with Web Audio, no files) and haptics. Exposes window.FX. */
+(function(){
+let ctx=null,master=null;
+let pref={sound:true,haptic:true};try{pref={...pref,...JSON.parse(localStorage.getItem('bnp.fx')||'{}')}}catch(e){}
+const savePref=()=>{try{localStorage.setItem('bnp.fx',JSON.stringify(pref))}catch(e){}};
+function ac(){if(!pref.sound)return null;try{if(!ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;ctx=new C();master=ctx.createGain();master.gain.value=.5;master.connect(ctx.destination)}
+  if(ctx.state==='suspended')ctx.resume().catch(()=>{});return ctx.state==='running'?ctx:null}catch(e){return null}}
+// unlock audio on the first touch or click (browsers require a gesture)
+const unlock=()=>{if(pref.sound)ac()};['pointerdown','keydown','touchend'].forEach(t=>addEventListener(t,unlock,{capture:true,passive:true}));
+function tone(f,t0,dur,type='sine',vol=.25,f2){const c=ac();if(!c)return;const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+t0;
+  o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.02)}
+let noiseBuf=null;
+function noise(t0,dur,freq,vol=.35,q=1.2){const c=ac();if(!c)return;if(!noiseBuf){noiseBuf=c.createBuffer(1,c.sampleRate*.5,c.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain(),t=c.currentTime+t0;s.buffer=noiseBuf;f.type='bandpass';f.frequency.value=freq;f.Q.value=q;
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(f);f.connect(g);g.connect(master);s.start(t,Math.random()*.3);s.stop(t+dur+.02)}
+// iPhone Safari has no vibrate(); toggling a hidden "switch" checkbox from a tap gives a light haptic on recent iOS.
+let sw=null;function iosTap(){try{if(!sw){const l=document.createElement('label');l.setAttribute('aria-hidden','true');l.style.cssText='position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0';
+  const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');i.tabIndex=-1;l.appendChild(i);document.body.appendChild(l);sw=l}sw.click()}catch(e){}}
+function buzz(p){if(!pref.haptic)return;try{if(navigator.vibrate&&navigator.vibrate(p))return}catch(e){}iosTap()}
+window.FX={
+  get sound(){return pref.sound},get haptic(){return pref.haptic},
+  set(k,v){pref[k]=!!v;savePref();if(k==='sound'&&v)ac()},
+  card(me){noise(0,.07,me?2600:2200,me?.4:.28,.9);noise(.02,.05,900,.15);if(me)buzz(12)},
+  shuffle(){for(let i=0;i<9;i++)noise(i*.045,.05,1800+Math.random()*900,.22)},
+  bid(me){tone(me?660:520,0,.09,'triangle',me?.18:.1);if(me)buzz(10)},
+  turn(){tone(880,0,.12,'sine',.12);tone(1320,.09,.16,'sine',.08)},
+  trick(ours){ours?(tone(784,0,.1,'sine',.1),tone(1047,.07,.14,'sine',.09)):tone(392,0,.12,'sine',.06)},
+  good(){tone(659,0,.12,'triangle',.2);tone(880,.1,.2,'triangle',.2);buzz(15)},
+  bad(){tone(330,0,.18,'triangle',.18,262);buzz([30,60,30])},
+  win(){[523,659,784,1047].forEach((f,i)=>tone(f,i*.11,.28,'triangle',.18));buzz([20,40,20,40,40])},
+  lose(){tone(294,0,.3,'triangle',.18,220);tone(220,.25,.45,'triangle',.16,165)}
+};
+})();
+
 </script>
 <script>
 /* Bridge engine: deal, auction, play, scoring, and simple SAYC robots. Exposes window.BE. */
@@ -933,7 +984,7 @@ const root=document.getElementById('playroot');
 if(root){
 let st={n:0,deals:0,agree:0,calls:0,scores:[],teach:true,speed:1};try{st={...st,...JSON.parse(localStorage.getItem('bnp.play')||'{}')}}catch(e){}
 const save=()=>{try{localStorage.setItem('bnp.play',JSON.stringify(st))}catch(e){}};
-let G=null,undo=[],showAll=false,coach='',timer=null,tok=0,auto=false,review=false;
+let G=null,undo=[],showAll=false,coach='',timer=null,tok=0,auto=false,review=false,prev=null,humanJust=false;
 
 const ctl=(D,s)=>!auto&&(D.phase==='play'&&D.declarer%2===0?s%2===0:s===2);
 const contractH=D=>`${callH(D.contract.bid)}${D.contract.dbl===2?' redoubled':D.contract.dbl?' doubled':''}`;
@@ -960,6 +1011,22 @@ function status(D){
 
 function draw(){
   clearTimeout(timer);const D=B.derive(G),my=++tok;
+  // sound, haptics and animation cues: compare with the previous screen
+  const meTurn=(D.phase==='bid'||D.phase==='play')&&ctl(D,D.turn);
+  const cur={n:G.n,c:D.calls.length,k:D.cards.length,h:(D.history||[]).length,ph:D.phase,my:meTurn};
+  const same=prev&&prev.n===cur.n,newCard=same&&cur.k>prev.k?G.cards[G.cards.length-1]:null,justDone=same&&cur.ph==='done'&&prev.ph!=='done';
+  let success=false;if(D.phase==='done'){const need=D.contract.level+6,made=D.declTricks>=need;success=D.declarer%2===0?made:!made}
+  const F=window.FX;
+  if(F){
+    if(prev&&(!same||(cur.c===0&&cur.k===0&&(prev.c||prev.k))))F.shuffle();
+    else if(same){
+      if(cur.c>prev.c)F.bid(humanJust);
+      if(newCard!==null)F.card(humanJust);
+      if(cur.h>prev.h){const w=D.history[cur.h-1].win;setTimeout(()=>F.trick(w%2===0),180)}
+      if(justDone)setTimeout(()=>success?F.win():F.lose(),450);
+      else if(cur.my&&!prev.my&&!humanJust&&(cur.ph==='bid'||cur.k===0))F.turn();
+    }}
+  prev=cur;humanJust=false;
   const H=D.phase==='done'?D.hands0:D.hands;
   const myTurn=(D.phase==='bid'||D.phase==='play')&&ctl(D,D.turn);
   const legal=D.phase==='play'&&myTurn?new Set(B.legalCards(D,D.turn)):new Set();
@@ -974,7 +1041,7 @@ function draw(){
     return `<button class="pc${RED[suit(c)]?' rd':''}${can?' can':''}${turn&&!can?' dim':''}" ${can?`data-card="${c}"`:'tabindex="-1"'} style="--r:${(t*2.2).toFixed(1)}deg;--y:${(Math.abs(t)**1.6*.9).toFixed(1)}px" aria-label="${cardTxt(c)}"><b>${rtxt(rank(c))}<i>${SU[suit(c)]}</i></b><em>${SU[suit(c)]}</em></button>`}).join('')}</div>`};
   const seat=(s,a)=>`<div class="seat a-${a}">${head(s)}${a==='s'?(vis(s)?fan(s):backs(s)):vis(s)?`<div class="lines">${lines(s)}</div>`:backs(s)}</div>`;
   let tr=D.trick||[],won=null;if(D.phase!=='bid'&&!tr.length&&D.history&&D.history.length){const l=D.history[D.history.length-1];tr=l.cards;won=l.win}
-  const slot=s=>{const t=tr.find(x=>x.seat===s),a=ar[pos.indexOf(s)];return `<div class="tc t-${a}${won===s?' won':''}">${t?`<div class="mini${RED[suit(t.card)]?' rd':''}"><b>${rtxt(rank(t.card))}</b><i>${SU[suit(t.card)]}</i></div>`:''}</div>`};
+  const slot=s=>{const t=tr.find(x=>x.seat===s),a=ar[pos.indexOf(s)];return `<div class="tc t-${a}${won===s?' won':''}${t&&t.card===newCard?' new':''}">${t?`<div class="mini${RED[suit(t.card)]?' rd':''}"><b>${rtxt(rank(t.card))}</b><i>${SU[suit(t.card)]}</i></div>`:''}</div>`};
   let mid;
   if(D.phase==='bid')mid=`<div class="cmsg"><b>Bidding</b><span>Board ${(G.n-1)%16+1} · ${WHO[D.dealer]==='you'?'You deal':WHO[D.dealer]+' deals'}</span><span>Vulnerable: ${VULT[D.vul]}</span></div>`;
   else if(D.phase==='passed')mid=`<div class="cmsg"><b>All four passed</b><span>Nobody had an opening hand.</span></div>`;
@@ -996,7 +1063,7 @@ function draw(){
   let res='';
   if(D.phase==='done'){const ours=D.declarer%2===0,sc=ours?D.score:-D.score,need=D.contract.level+6,made=D.declTricks>=need,diff=D.declTricks-need;
     const verdict=ours?(made?'Your side made it!':'Your side went down.'):(made?'They made it.':'You beat the contract!');
-    res=`<div class="res"><h3>${verdict}</h3><p>${contractH(D)} by ${WHO[D.declarer]}: ${made?(diff?`made with ${diff} extra trick${diff>1?'s':''}`:'made exactly'):`down ${-diff}`} (${D.declTricks} of ${need} tricks).</p><p class="big ${sc>=0?'pos':'neg'}">${sc>0?'+':''}${sc}</p><p class="fine">Points for your side, duplicate scoring.</p></div>`}
+    res=`<div class="res">${justDone&&success?`<div class="burst" aria-hidden="true">${Array.from({length:16},(_,i)=>`<span style="--x:${(Math.cos(i*2.4)*140).toFixed(0)}px;--y:${(-60-Math.abs(Math.sin(i*1.7))*120).toFixed(0)}px;--d:${(i%5)*40}ms" class="${i%4===1||i%4===2?'r':''}">${SU[i%4]}</span>`).join('')}</div>`:''}<h3>${verdict}</h3><p>${contractH(D)} by ${WHO[D.declarer]}: ${made?(diff?`made with ${diff} extra trick${diff>1?'s':''}`:'made exactly'):`down ${-diff}`} (${D.declTricks} of ${need} tricks).</p><p class="big ${sc>=0?'pos':'neg'}">${sc>0?'+':''}${sc}</p><p class="fine">Points for your side, duplicate scoring.</p></div>`}
   if(D.phase==='passed')res=`<div class="res"><h3>Passed out</h3><p>Nobody had enough to open, so there's no play. Deal again.</p></div>`;
   let hint='';if(myTurn&&st.teach){const r=D.phase==='bid'?B.decide(D,D.turn):B.playBot(D,D.turn);hint=`<div class="coach h"><b>Coach suggests ${D.phase==='bid'?callH(r.b):red(cardTxt(r.c))}.</b> ${red(esc(r.why))}</div>`}
   // review after the hand
@@ -1027,7 +1094,7 @@ function humanAct(a){const D=B.derive(G);if(!ctl(D,D.turn))return;let note='';
     if(bk.b===a.b){st.agree++;note=`<b>Good: ${callH(a.b)} is the book bid.</b> ${red(esc(bk.why))}`}
     else note=`<b>You bid ${callH(a.b)}; the book bid is ${callH(bk.b)}.</b> ${red(esc(bk.why))} <span class="fine">The robots follow simple rules, so yours may be fine too.</span>`}
   else{const bk=B.playBot(D,D.turn);if(bk.c!==a.c)note=`You played ${red(cardTxt(a.c))}. The coach would have played <b>${red(cardTxt(bk.c))}</b>: ${red(esc(bk.why))}`}
-  const G2=B.apply(G,a);if(!G2)return;undo.push(G);G=G2;coach=note;showAll=false;
+  const G2=B.apply(G,a);if(!G2)return;undo.push(G);G=G2;coach=note;showAll=false;humanJust=true;
   const D2=B.derive(G);if(D2.phase==='done')finish(D2);save();draw()}
 function start(n){G=B.newGame(n);undo=[];coach='';showAll=false;auto=false;review=false;st.n=n;save();draw()}
 root.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||t.disabled)return;
@@ -1048,6 +1115,11 @@ document.getElementById('ptodayn').textContent=todayN();
 start(st.n>0?st.n:todayN());
 }}
 
+</script>
+<script>
+{const sb=document.getElementById('fxs'),hb=document.getElementById('fxh');
+ const paint=()=>{if(!window.FX)return;sb.textContent=FX.sound?'Sound on':'Sound off';sb.setAttribute('aria-pressed',FX.sound);hb.textContent=FX.haptic?'Vibration on':'Vibration off';hb.setAttribute('aria-pressed',FX.haptic)};
+ sb.onclick=()=>{FX.set('sound',!FX.sound);paint();if(FX.sound)FX.good()};hb.onclick=()=>{FX.set('haptic',!FX.haptic);paint()};paint()}
 </script>
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 </body>
