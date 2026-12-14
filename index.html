@@ -490,10 +490,16 @@ newHand();startQuiz();route();
 let ctx=null,master=null;
 let pref={sound:true,haptic:true};try{pref={...pref,...JSON.parse(localStorage.getItem('bnp.fx')||'{}')}}catch(e){}
 const savePref=()=>{try{localStorage.setItem('bnp.fx',JSON.stringify(pref))}catch(e){}};
-function ac(){if(!pref.sound)return null;try{if(!ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;ctx=new C();master=ctx.createGain();master.gain.value=.5;master.connect(ctx.destination)}
-  if(ctx.state==='suspended')ctx.resume().catch(()=>{});return ctx.state==='running'?ctx:null}catch(e){return null}}
-// unlock audio on the first touch or click (browsers require a gesture)
-const unlock=()=>{if(pref.sound)ac()};['pointerdown','keydown','touchend'].forEach(t=>addEventListener(t,unlock,{capture:true,passive:true}));
+// iPhone: let sounds play even when the ring/silent switch is on (Safari 16.4+).
+function session(){try{if(navigator.audioSession)navigator.audioSession.type=pref.sound?'playback':'ambient'}catch(e){}}
+function make(){if(ctx)return ctx;const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;ctx=new C();master=ctx.createGain();master.gain.value=.9;master.connect(ctx.destination);return ctx}
+function ac(){if(!pref.sound)return null;try{const c=make();if(!c)return null;if(c.state!=='running')c.resume().catch(()=>{});return c.state==='running'?c:null}catch(e){return null}}
+// Unlock audio inside a real tap: resume and play one silent sample (what iOS Safari needs).
+function unlock(){if(!pref.sound)return;try{session();const c=make();if(!c)return;if(c.state!=='running')c.resume().catch(()=>{});
+  const b=c.createBuffer(1,1,22050),src=c.createBufferSource();src.buffer=b;src.connect(c.destination);src.start(0)}catch(e){}}
+['touchstart','touchend','pointerdown','click','keydown'].forEach(t=>addEventListener(t,unlock,{capture:true,passive:true}));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ctx&&pref.sound&&ctx.state!=='running')ctx.resume().catch(()=>{})});
+session();
 function tone(f,t0,dur,type='sine',vol=.25,f2){const c=ac();if(!c)return;const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+t0;
   o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
@@ -508,7 +514,7 @@ let sw=null;function iosTap(){try{if(!sw){const l=document.createElement('label'
 function buzz(p){if(!pref.haptic)return;try{if(navigator.vibrate&&navigator.vibrate(p))return}catch(e){}iosTap()}
 window.FX={
   get sound(){return pref.sound},get haptic(){return pref.haptic},
-  set(k,v){pref[k]=!!v;savePref();if(k==='sound'&&v)ac()},
+  set(k,v){pref[k]=!!v;savePref();if(k==='sound'){session();if(v)unlock()}},
   card(me){noise(0,.07,me?2600:2200,me?.4:.28,.9);noise(.02,.05,900,.15);if(me)buzz(12)},
   shuffle(){for(let i=0;i<9;i++)noise(i*.045,.05,1800+Math.random()*900,.22)},
   bid(me){tone(me?660:520,0,.09,'triangle',me?.18:.1);if(me)buzz(10)},
@@ -1119,7 +1125,7 @@ start(st.n>0?st.n:todayN());
 <script>
 {const sb=document.getElementById('fxs'),hb=document.getElementById('fxh');
  const paint=()=>{if(!window.FX)return;sb.textContent=FX.sound?'Sound on':'Sound off';sb.setAttribute('aria-pressed',FX.sound);hb.textContent=FX.haptic?'Vibration on':'Vibration off';hb.setAttribute('aria-pressed',FX.haptic)};
- sb.onclick=()=>{FX.set('sound',!FX.sound);paint();if(FX.sound)FX.good()};hb.onclick=()=>{FX.set('haptic',!FX.haptic);paint()};paint()}
+ sb.onclick=()=>{FX.set('sound',!FX.sound);paint();if(FX.sound)setTimeout(()=>FX.good(),150)};hb.onclick=()=>{FX.set('haptic',!FX.haptic);paint()};paint()}
 </script>
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 </body>
